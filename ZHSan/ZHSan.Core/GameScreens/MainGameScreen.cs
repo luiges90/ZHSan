@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -1436,26 +1437,51 @@ namespace WorldOfTheThreeKingdoms.GameScreens
         }
 
 
+        private const int MaxTroopStepsPerUpdate = 32;
+        private static readonly TimeSpan TroopTimePerUpdate = TimeSpan.FromMilliseconds(6);
+
         private bool MoveTheTroops(GameTime gameTime)
         {
-            if (!Session.Current.Scenario.Threading)
+            GameScenario scenario = Session.Current.Scenario;
+            if (this.IsTroopMovementPaused(scenario))
             {
-                if (!Session.Current.Scenario.Animating || Setting.Current.GlobalVariables.FastBattleSpeed < 2)
-                //if (!Session.Current.Scenario.Animating)
+                return true;
+            }
+
+            int battleSpeed = Setting.Current.GlobalVariables.FastBattleSpeed;
+            if (battleSpeed >= 2 && scenario.Animating)
+            {
+                if (gameTime.ElapsedGameTime.TotalMilliseconds > Session.GlobalVariables.MaxTimeOfAnimationFrame - (10 - battleSpeed) * 2.5f)
                 {
-                    Session.Current.Scenario.Troops.CurrentQueueTroopMove();
-                    if (Session.Current.Scenario.Troops.TotallyEmpty)
-                    {
-                        return false;
-                    }
+                    scenario.Troops.StepAnimationIndex(1);
                 }
-                else if (gameTime.ElapsedGameTime.TotalMilliseconds > Session.GlobalVariables.MaxTimeOfAnimationFrame-(10- Setting.Current.GlobalVariables.FastBattleSpeed)*2.5f)
-                //else if (gameTime.ElapsedGameTime.TotalMilliseconds > Session.GlobalVariables.MaxTimeOfAnimationFrame)
+                return true;
+            }
+
+            long start = Stopwatch.GetTimestamp();
+            for (int step = 0; step < MaxTroopStepsPerUpdate; step++)
+            {
+                scenario.Troops.CurrentQueueTroopMove();
+                if (this.IsTroopMovementPaused(scenario))
                 {
-                    Session.Current.Scenario.Troops.StepAnimationIndex(1);
+                    break;
+                }
+                if (scenario.Troops.TotallyEmpty)
+                {
+                    return false;
+                }
+                if (Stopwatch.GetElapsedTime(start) >= TroopTimePerUpdate || scenario.Animating)
+                {
+                    break;
                 }
             }
+
             return true;
+        }
+
+        private bool IsTroopMovementPaused(GameScenario scenario)
+        {
+            return scenario.Threading || this.dantiaoLayer != null || this.PeekUndoneWork().Kind != UndoneWorkKind.None;
         }
 
         public void PauseMusic()
@@ -2876,7 +2902,7 @@ namespace WorldOfTheThreeKingdoms.GameScreens
                             this.GameGo(gameTime);
                         }
 
-                        if (Session.Current.Scenario.PlayerFactions.Count == 0)
+                        if (Session.Current.Scenario.PlayerFactions.Count == 0 && Session.Current.Scenario.Date.DaysLeft == 0)
                         {
                             this.DateGo(1);
                         }

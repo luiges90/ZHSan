@@ -447,71 +447,29 @@ namespace GameObjects
             EndurancePLCache = new Dictionary<Architecture, PersonList>();
             TrainingPLCache = new Dictionary<Architecture, PersonList>();
 
-            foreach (Person i in this.AvailablePersons)
+            HashSet<GameObject> activeTroops = null;
+            foreach (Person person in this.Persons.GameObjects)
             {
-                if (i.Status == PersonStatus.Normal && i.WorkKind == ArchitectureWorkKind.赈灾 && (i.LocationTroop == null || !this.Troops.GameObjects.Contains(i.LocationTroop)))
+                if (person.Status != PersonStatus.Normal || !person.Alive || !person.Available)
                 {
-                    if (!this.ZhenzaiPLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.ZhenzaiPLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    ZhenzaiPLCache[i.LocationArchitecture].Add(i);
+                    continue;
                 }
-                if (i.Status == PersonStatus.Normal && i.WorkKind == ArchitectureWorkKind.农业 && (i.LocationTroop == null || !this.Troops.GameObjects.Contains(i.LocationTroop)))
+
+                var cache = person.WorkKind switch
                 {
-                    if (!this.AgriculturePLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.AgriculturePLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    AgriculturePLCache[i.LocationArchitecture].Add(i);
-                }
-                if (i.Status == PersonStatus.Normal && i.WorkKind == ArchitectureWorkKind.商业 && (i.LocationTroop == null || !this.Troops.GameObjects.Contains(i.LocationTroop)))
+                    ArchitectureWorkKind.赈灾 => ZhenzaiPLCache,
+                    ArchitectureWorkKind.农业 => AgriculturePLCache,
+                    ArchitectureWorkKind.商业 => CommercePLCache,
+                    ArchitectureWorkKind.技术 => TechnologyPLCache,
+                    ArchitectureWorkKind.统治 => DominationPLCache,
+                    ArchitectureWorkKind.民心 => MoralePLCache,
+                    ArchitectureWorkKind.耐久 => EndurancePLCache,
+                    ArchitectureWorkKind.训练 => TrainingPLCache,
+                    _ => null
+                };
+                if (cache != null && !this.IsRegisteredTroop(person.LocationTroop, ref activeTroops))
                 {
-                    if (!this.CommercePLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.CommercePLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    CommercePLCache[i.LocationArchitecture].Add(i);
-                }
-                if (i.Status == PersonStatus.Normal && i.WorkKind == ArchitectureWorkKind.技术 && (i.LocationTroop == null || !this.Troops.GameObjects.Contains(i.LocationTroop)))
-                {
-                    if (!this.TechnologyPLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.TechnologyPLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    TechnologyPLCache[i.LocationArchitecture].Add(i);
-                }
-                if (i.Status == PersonStatus.Normal && i.WorkKind == ArchitectureWorkKind.统治 && (i.LocationTroop == null || !this.Troops.GameObjects.Contains(i.LocationTroop)))
-                {
-                    if (!this.DominationPLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.DominationPLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    DominationPLCache[i.LocationArchitecture].Add(i);
-                }
-                if (i.Status == PersonStatus.Normal && i.WorkKind == ArchitectureWorkKind.民心 && (i.LocationTroop == null || !this.Troops.GameObjects.Contains(i.LocationTroop)))
-                {
-                    if (!this.MoralePLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.MoralePLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    MoralePLCache[i.LocationArchitecture].Add(i);
-                }
-                if (i.Status == PersonStatus.Normal && i.WorkKind == ArchitectureWorkKind.耐久 && (i.LocationTroop == null || !this.Troops.GameObjects.Contains(i.LocationTroop)))
-                {
-                    if (!this.EndurancePLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.EndurancePLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    EndurancePLCache[i.LocationArchitecture].Add(i);
-                }
-                if (i.Status == PersonStatus.Normal && i.WorkKind == ArchitectureWorkKind.训练 && (i.LocationTroop == null || !this.Troops.GameObjects.Contains(i.LocationTroop)))
-                {
-                    if (!this.TrainingPLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.TrainingPLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    TrainingPLCache[i.LocationArchitecture].Add(i);
+                    AddToPersonCache(cache, person);
                 }
             }
         }
@@ -525,60 +483,61 @@ namespace GameObjects
             PrincessPLCache = new Dictionary<Architecture, PersonList>();
             CaptivePLCache = new Dictionary<Architecture, CaptiveList>();
 
-            foreach (Person i in this.AvailablePersons)
+            HashSet<GameObject> activeTroops = null;
+            foreach (Person person in this.Persons.GameObjects)
             {
-                if (i.Status == PersonStatus.Normal && i.LocationArchitecture != null && (i.LocationTroop == null || i.LocationTroop.Destroyed || !this.Troops.GameObjects.Contains(i.LocationTroop)))
+                if (person.Status == PersonStatus.Captive)
                 {
-                    if (!this.NormalPLCache.ContainsKey(i.LocationArchitecture))
+                    Captive captive = person.BelongedCaptive;
+                    Architecture location = captive?.CaptivePerson?.LocationArchitecture;
+                    if (location != null)
                     {
-                        this.NormalPLCache[i.LocationArchitecture] = new PersonList();
+                        if (!CaptivePLCache.TryGetValue(location, out CaptiveList captives))
+                        {
+                            captives = new CaptiveList();
+                            CaptivePLCache.Add(location, captives);
+                        }
+                        captives.Add(captive);
                     }
-                    NormalPLCache[i.LocationArchitecture].Add(i);
+                    continue;
                 }
-                if (i.Status == PersonStatus.Moving && i.LocationArchitecture != null && (i.LocationTroop == null || i.LocationTroop.Destroyed || !this.Troops.GameObjects.Contains(i.LocationTroop)))
+
+                if (person.LocationArchitecture == null || !person.Alive || !person.Available)
                 {
-                    if (!this.MovingPLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.MovingPLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    MovingPLCache[i.LocationArchitecture].Add(i);
+                    continue;
                 }
-                if (i.Status == PersonStatus.NoFaction && i.LocationArchitecture != null && (i.LocationTroop == null || i.LocationTroop.Destroyed || !this.Troops.GameObjects.Contains(i.LocationTroop)))
+
+                var cache = person.Status switch
                 {
-                    if (!this.NoFactionPLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.NoFactionPLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    NoFactionPLCache[i.LocationArchitecture].Add(i);
-                }
-                if (i.Status == PersonStatus.NoFactionMoving && i.LocationArchitecture != null && (i.LocationTroop == null || i.LocationTroop.Destroyed || !this.Troops.GameObjects.Contains(i.LocationTroop)))
+                    PersonStatus.Normal => NormalPLCache,
+                    PersonStatus.Moving => MovingPLCache,
+                    PersonStatus.NoFaction => NoFactionPLCache,
+                    PersonStatus.NoFactionMoving => NoFactionMovingPLCache,
+                    PersonStatus.Princess => PrincessPLCache,
+                    _ => null
+                };
+                Troop troop = person.LocationTroop;
+                if (cache != null && (troop?.Destroyed == true || !this.IsRegisteredTroop(troop, ref activeTroops)))
                 {
-                    if (!this.NoFactionMovingPLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.NoFactionMovingPLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    NoFactionMovingPLCache[i.LocationArchitecture].Add(i);
-                }
-                if (i.Status == PersonStatus.Princess && i.LocationArchitecture != null && (i.LocationTroop == null || i.LocationTroop.Destroyed || !this.Troops.GameObjects.Contains(i.LocationTroop)))
-                {
-                    if (!this.PrincessPLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.PrincessPLCache[i.LocationArchitecture] = new PersonList();
-                    }
-                    PrincessPLCache[i.LocationArchitecture].Add(i);
+                    AddToPersonCache(cache, person);
                 }
             }
-            foreach (Captive i in this.Captives)
+        }
+
+        private bool IsRegisteredTroop(Troop troop, ref HashSet<GameObject> activeTroops)
+        {
+            return troop != null && (activeTroops ??= new HashSet<GameObject>(this.Troops.GameObjects)).Contains(troop);
+        }
+
+        private static void AddToPersonCache(Dictionary<Architecture, PersonList> cache, Person person)
+        {
+            Architecture location = person.LocationArchitecture;
+            if (!cache.TryGetValue(location, out PersonList persons))
             {
-                if (i.LocationArchitecture != null && i.CaptivePerson != null)
-                {
-                    if (!this.CaptivePLCache.ContainsKey(i.LocationArchitecture))
-                    {
-                        this.CaptivePLCache[i.LocationArchitecture] = new CaptiveList();
-                    }
-                    CaptivePLCache[i.LocationArchitecture].Add(i);
-                }
+                persons = new PersonList();
+                cache.Add(location, persons);
             }
+            persons.Add(person);
         }
 
         public void ClearPersonStatusCache()
@@ -4182,24 +4141,6 @@ namespace GameObjects
             foreach (Architecture architecture in this.Architectures.GetRandomList())
             {
                 architecture.MonthEvent();
-            }
-            foreach (MilitaryKind kind in this.GameCommonData.AllMilitaryKinds.MilitaryKinds.Values)
-            {
-#pragma warning disable CS0219 // The variable 'flag' is assigned but its value is never used
-                bool flag = true;
-#pragma warning restore CS0219 // The variable 'flag' is assigned but its value is never used
-                foreach (Troop troop in this.Troops)
-                {
-                    if ((troop.Army.Kind == kind) && Session.MainGame.mainGameScreen.TileInScreen(troop.Position))
-                    {
-                        flag = false;
-                        break;
-                    }
-                }
-                //if (flag)
-                //{
-                //    kind.Textures.Dispose();
-                //}
             }
         }
 
